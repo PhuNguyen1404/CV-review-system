@@ -123,6 +123,130 @@ public sealed class Application
         UpdatedAt = now;
     }
 
+    public void Claim(long reviewerId, UserRole reviewerRole, WorkflowStep currentStep, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(currentStep);
+        EnsureNotClosed();
+        if (Status != ApplicationStatus.Submitted)
+        {
+            throw new DomainException(DomainErrors.InvalidTransition, "Only Submitted applications can be claimed.");
+        }
+
+        // Checked after the status: a Draft has no current step to compare with.
+        if (currentStep.Id != CurrentStepId)
+        {
+            throw new ArgumentException("This is not the current step of the application.", nameof(currentStep));
+        }
+
+        if (reviewerRole != currentStep.RequiredRole)
+        {
+            throw new DomainException(DomainErrors.WrongRole, "Your role cannot review this step.");
+        }
+
+        if (reviewerId == ApplicantId)
+        {
+            throw new DomainException(DomainErrors.OwnApplication, "You cannot review your own application.");
+        }
+
+        Status = ApplicationStatus.InReview;
+        AssigneeId = reviewerId;
+        UpdatedAt = now;
+    }
+
+    public void Approve(long reviewerId, WorkflowStep? nextStep, DateTimeOffset now)
+    {
+        if (nextStep is not null && nextStep.ApplicationTypeId != ApplicationTypeId)
+        {
+            throw new ArgumentException("The step belongs to another application type.", nameof(nextStep));
+        }
+
+        EnsureUnderReviewBy(reviewerId);
+
+        if (nextStep is null)
+        {
+            Status = ApplicationStatus.Approved;
+        }
+        else
+        {
+            Status = ApplicationStatus.Submitted;
+            CurrentStepId = nextStep.Id;
+        }
+
+        AssigneeId = null;
+        UpdatedAt = now;
+    }
+
+    // The reason is validated here but stored by the caller, in Review.Comment and AuditLog.Detail.
+    public void Reject(long reviewerId, string? reason, DateTimeOffset now)
+    {
+        EnsureUnderReviewBy(reviewerId);
+        EnsureReason(reason);
+
+        Status = ApplicationStatus.Rejected;
+        AssigneeId = null;
+        UpdatedAt = now;
+    }
+
+    public void RequestInfo(long reviewerId, string? reason, DateTimeOffset now)
+    {
+        EnsureUnderReviewBy(reviewerId);
+        EnsureReason(reason);
+
+        Status = ApplicationStatus.NeedsInfo;
+        AssigneeId = null;
+        UpdatedAt = now;
+    }
+
+    public void Resubmit(long actorId, DateTimeOffset now)
+    {
+        EnsureNotClosed();
+        if (Status != ApplicationStatus.NeedsInfo)
+        {
+            throw new DomainException(DomainErrors.InvalidTransition, "Only NeedsInfo applications can be resubmitted.");
+        }
+
+        EnsureApplicant(actorId);
+        if (_documents.Count == 0)
+        {
+            throw new DomainException(DomainErrors.NoDocuments, "At least one document is required.");
+        }
+
+        // CurrentStepId stays: the application returns to the step that asked for more information.
+        Status = ApplicationStatus.Submitted;
+        Round += 1;
+        UpdatedAt = now;
+    }
+
+    private static void EnsureReason(string? reason)
+    {
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            throw new DomainException(DomainErrors.ReasonRequired, "A reason is required.");
+        }
+
+        if (trimmed.Length > MaxReasonLength)
+        {
+            throw new DomainException(
+                DomainErrors.InvalidInput,
+                $"The reason can be at most {MaxReasonLength} characters.");
+        }
+    }
+
+    private void EnsureUnderReviewBy(long reviewerId)
+    {
+        EnsureNotClosed();
+        if (Status != ApplicationStatus.InReview)
+        {
+            throw new DomainException(DomainErrors.InvalidTransition, "The application is not in review.");
+        }
+
+        if (AssigneeId != reviewerId)
+        {
+            throw new DomainException(DomainErrors.NotAssignee, "Only the assigned reviewer can do this.");
+        }
+    }
+
     private static string NormalizeTitle(string title)
     {
         var trimmed = title?.Trim() ?? string.Empty;

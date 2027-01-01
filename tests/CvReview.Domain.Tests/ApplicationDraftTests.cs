@@ -55,8 +55,7 @@ public sealed class ApplicationDraftTests
     [InlineData(ApplicationStatus.NeedsInfo)]
     public void UpdateDraft_changes_title_and_form_data(ApplicationStatus status)
     {
-        var app = NewDraft();
-        ForceStatus(app, status);
+        var app = InStatus(status);
 
         app.UpdateDraft(1, "  Mới  ", "{\"gpa\":3.5}", Later);
 
@@ -87,9 +86,8 @@ public sealed class ApplicationDraftTests
     [InlineData(ApplicationStatus.Rejected, DomainErrors.ApplicationClosed)]
     public void Editing_methods_are_refused_outside_Draft_and_NeedsInfo(ApplicationStatus status, string code)
     {
-        var app = WithDocument(NewDraft());
+        var app = InStatus(status);
         var document = app.Documents[0];
-        ForceStatus(app, status);
 
         // The wrong actor and bad data prove that the status is checked first.
         Action[] actions =

@@ -257,6 +257,62 @@ namespace CvReview.Api.Data.Migrations
                     b.ToTable("documents", (string)null);
                 });
 
+            modelBuilder.Entity("CvReview.Domain.Review", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ApplicationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("decision");
+
+                    b.Property<long>("ReviewerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reviewer_id");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer")
+                        .HasColumnName("round");
+
+                    b.Property<int>("StepId")
+                        .HasColumnType("integer")
+                        .HasColumnName("step_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reviews");
+
+                    b.HasIndex("ReviewerId")
+                        .HasDatabaseName("ix_reviews_reviewer_id");
+
+                    b.HasIndex("StepId")
+                        .HasDatabaseName("ix_reviews_step_id");
+
+                    b.HasIndex("ApplicationId", "StepId", "Round")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reviews_application_id_step_id_round");
+
+                    b.ToTable("reviews", (string)null);
+                });
+
             modelBuilder.Entity("CvReview.Domain.User", b =>
                 {
                     b.Property<long>("Id")
@@ -421,6 +477,32 @@ namespace CvReview.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_documents_users_uploaded_by_id");
+                });
+
+            modelBuilder.Entity("CvReview.Domain.Review", b =>
+                {
+                    b.HasOne("CvReview.Domain.Application", "Application")
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_applications_application_id");
+
+                    b.HasOne("CvReview.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_users_reviewer_id");
+
+                    b.HasOne("CvReview.Domain.WorkflowStep", null)
+                        .WithMany()
+                        .HasForeignKey("StepId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_workflow_steps_step_id");
+
+                    b.Navigation("Application");
                 });
 
             modelBuilder.Entity("CvReview.Domain.WorkflowStep", b =>

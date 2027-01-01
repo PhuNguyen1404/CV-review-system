@@ -10,7 +10,8 @@ public sealed class SubmitApplicationUseCase(
     AppDbContext db,
     ApplicationLoader loader,
     ICurrentUser currentUser,
-    TimeProvider clock) : IUseCase
+    TimeProvider clock,
+    TransitionRecorder recorder) : IUseCase
 {
     public async Task<ApplicationStateDto> ExecuteAsync(long id, RowVersionRequest r, CancellationToken ct)
     {
@@ -26,7 +27,7 @@ public sealed class SubmitApplicationUseCase(
         var from = application.Status;
         var now = clock.GetUtcNow();
         application.Submit(currentUser.Id, firstStep, now);
-        db.AuditLogs.Add(AuditLog.Record(application, currentUser.Id, AuditActions.Submitted, from, now));
+        recorder.Record(application, from, currentUser.Id, AuditActions.Submitted, now);
         await db.SaveChangesAsync(ct);
 
         return await loader.ToStateAsync(application, ct);

@@ -19,10 +19,56 @@ internal static class DomainTestData
         return app;
     }
 
-    // Group 1 has no domain method leading to InReview, NeedsInfo, Approved or Rejected,
-    // so the status is set by reflection. task-007 will replace this with the real methods.
-    public static void ForceStatus(Application app, ApplicationStatus status) =>
-        typeof(Application).GetProperty(nameof(Application.Status))!.SetValue(app, status);
+    public const long LecturerId = 100;
+    public const long DeanId = 200;
+
+    /// <summary>
+    /// An application of user 1 with one document, brought to <paramref name="status"/> by the domain methods.
+    /// <paramref name="atStep"/> 2 applies to Submitted, InReview, NeedsInfo and Rejected.
+    /// </summary>
+    public static Application InStatus(ApplicationStatus status, int atStep = 1)
+    {
+        var app = WithDocument(NewDraft());
+        if (status == ApplicationStatus.Draft)
+        {
+            return app;
+        }
+
+        app.Submit(app.ApplicantId, Step1, Now);
+        if (status == ApplicationStatus.Approved || atStep == 2)
+        {
+            app.Claim(LecturerId, UserRole.Lecturer, Step1, Now);
+            app.Approve(LecturerId, Step2, Now);
+        }
+
+        if (status == ApplicationStatus.Submitted)
+        {
+            return app;
+        }
+
+        var step = app.CurrentStepId == Step2.Id ? Step2 : Step1;
+        var reviewerId = step == Step2 ? DeanId : LecturerId;
+        app.Claim(reviewerId, step.RequiredRole, step, Now);
+
+        switch (status)
+        {
+            case ApplicationStatus.InReview:
+                break;
+            case ApplicationStatus.Approved:
+                app.Approve(reviewerId, null, Now);
+                break;
+            case ApplicationStatus.Rejected:
+                app.Reject(reviewerId, "Không đạt", Now);
+                break;
+            case ApplicationStatus.NeedsInfo:
+                app.RequestInfo(reviewerId, "Bổ sung hồ sơ", Now);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(status), status, null);
+        }
+
+        return app;
+    }
 
     // Document ids come from the database; tests need a distinct non-default one.
     public static void ForceId(Document document, long id) =>

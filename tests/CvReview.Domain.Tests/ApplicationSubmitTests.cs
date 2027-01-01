@@ -64,8 +64,8 @@ public sealed class ApplicationSubmitTests
     [InlineData(ApplicationStatus.Rejected, DomainErrors.ApplicationClosed)]
     public void Submit_is_only_allowed_from_Draft(ApplicationStatus status, string code)
     {
-        var app = WithDocument(NewDraft());
-        ForceStatus(app, status);
+        var app = InStatus(status);
+        var stepBefore = app.CurrentStepId;
 
         // The wrong actor proves that the status is checked first.
         var error = Assert.Throws<DomainException>(() => app.Submit(2, Step1, Later));
@@ -73,7 +73,7 @@ public sealed class ApplicationSubmitTests
         Assert.Equal(code, error.Code);
         Assert.Equal(status, app.Status);
         Assert.Equal(Now, app.UpdatedAt);
-        Assert.Null(app.CurrentStepId);
+        Assert.Equal(stepBefore, app.CurrentStepId);
     }
 
     [Fact]
