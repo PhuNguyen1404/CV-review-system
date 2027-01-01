@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CvReview.Api/CvReview.Api.csproj" />
+    <Project Path="src/CvReview.Domain/CvReview.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CvReview.Api.Tests/CvReview.Api.Tests.csproj" />
+    <Project Path="tests/CvReview.Domain.Tests/CvReview.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
