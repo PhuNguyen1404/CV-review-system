@@ -19,13 +19,13 @@ public static class WorkflowStepQueries
             ?? throw new DomainException(DomainErrors.InvalidTransition, "Application is not at a workflow step.");
     }
 
-    public static Task<WorkflowStep?> FindNextStepAsync(
+    public static Task<List<WorkflowStep>> GetWorkflowStepsAsync(
         this AppDbContext db,
         Application app,
-        WorkflowStep current,
         CancellationToken ct) =>
         db.WorkflowSteps
-            .Where(s => s.ApplicationTypeId == app.ApplicationTypeId && s.StepOrder > current.StepOrder)
+            .AsNoTracking()
+            .Where(s => s.ApplicationTypeId == app.ApplicationTypeId)
             .OrderBy(s => s.StepOrder)
-            .FirstOrDefaultAsync(ct);
+            .ToListAsync(ct);
 }

@@ -153,23 +153,34 @@ public sealed class Application
         UpdatedAt = now;
     }
 
-    public void Approve(long reviewerId, WorkflowStep? nextStep, DateTimeOffset now)
+    public void Approve(
+        long reviewerId,
+        IReadOnlyCollection<WorkflowStep> workflowSteps,
+        DateTimeOffset now)
     {
-        if (nextStep is not null && nextStep.ApplicationTypeId != ApplicationTypeId)
+        EnsureUnderReviewBy(reviewerId);
+        ArgumentNullException.ThrowIfNull(workflowSteps);
+
+        if (workflowSteps.Count == 0 || workflowSteps.Any(step => step.ApplicationTypeId != ApplicationTypeId))
         {
-            throw new ArgumentException("The step belongs to another application type.", nameof(nextStep));
+            throw new ArgumentException("The workflow steps must belong to this application type.", nameof(workflowSteps));
         }
 
-        EnsureUnderReviewBy(reviewerId);
+        var orderedSteps = workflowSteps.OrderBy(step => step.StepOrder).ToArray();
+        var currentStepIndex = Array.FindIndex(orderedSteps, step => step.Id == CurrentStepId);
+        if (currentStepIndex < 0)
+        {
+            throw new ArgumentException("The workflow steps must include the application's current step.", nameof(workflowSteps));
+        }
 
-        if (nextStep is null)
+        if (currentStepIndex == orderedSteps.Length - 1)
         {
             Status = ApplicationStatus.Approved;
         }
         else
         {
             Status = ApplicationStatus.Submitted;
-            CurrentStepId = nextStep.Id;
+            CurrentStepId = orderedSteps[currentStepIndex + 1].Id;
         }
 
         AssigneeId = null;

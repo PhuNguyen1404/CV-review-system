@@ -16,13 +16,13 @@ public sealed class ApproveApplicationUseCase(
     {
         var application = await loader.GetForChangeAsync(id, r.RowVersion, includeDocuments: false, ct);
 
-        // Read before the domain call: approving moves the application to the next step.
+        // The domain chooses the next step from the complete ordered workflow.
         var current = await db.GetCurrentStepAsync(application, ct);
-        var next = await db.FindNextStepAsync(application, current, ct);
+        var workflowSteps = await db.GetWorkflowStepsAsync(application, ct);
 
         var from = application.Status;
         var now = clock.GetUtcNow();
-        application.Approve(currentUser.Id, next, now);
+        application.Approve(currentUser.Id, workflowSteps, now);
 
         // Review.Record would silently cut a longer comment. Checked after the domain call, so a closed
         // application or another reviewer is refused first (409/403 before 422); nothing is saved on the throw.

@@ -75,11 +75,11 @@ public sealed class ApplicationReviewTests
 
     // TC-24
     [Fact]
-    public void Approve_with_a_next_step_submits_to_that_step()
+    public void Approve_moves_to_the_next_step_in_workflow_order()
     {
         var app = InStatus(ApplicationStatus.InReview);
 
-        app.Approve(LecturerId, Step2, Later);
+        app.Approve(LecturerId, [Step2, Step1], Later);
 
         Assert.Equal(ApplicationStatus.Submitted, app.Status);
         Assert.Equal(Step2.Id, app.CurrentStepId);
@@ -94,7 +94,7 @@ public sealed class ApplicationReviewTests
     {
         var app = InStatus(ApplicationStatus.InReview, atStep: 2);
 
-        app.Approve(DeanId, null, Later);
+        app.Approve(DeanId, WorkflowSteps, Later);
 
         Assert.Equal(ApplicationStatus.Approved, app.Status);
         Assert.Null(app.AssigneeId);
@@ -107,7 +107,20 @@ public sealed class ApplicationReviewTests
         var app = InStatus(ApplicationStatus.InReview);
         var foreignStep = new WorkflowStep(9, 2, 2, "Other", UserRole.Dean);
 
-        Assert.Throws<ArgumentException>(() => app.Approve(LecturerId, foreignStep, Later));
+        Assert.Throws<ArgumentException>(() => app.Approve(LecturerId, [Step1, foreignStep], Later));
+
+        Assert.Equal(ApplicationStatus.InReview, app.Status);
+        Assert.Equal(LecturerId, app.AssigneeId);
+        Assert.Equal(Step1.Id, app.CurrentStepId);
+        Assert.Equal(Now, app.UpdatedAt);
+    }
+
+    [Fact]
+    public void Approve_refuses_a_workflow_that_does_not_contain_the_current_step()
+    {
+        var app = InStatus(ApplicationStatus.InReview);
+
+        Assert.Throws<ArgumentException>(() => app.Approve(LecturerId, [Step2], Later));
 
         Assert.Equal(ApplicationStatus.InReview, app.Status);
         Assert.Equal(LecturerId, app.AssigneeId);
@@ -122,7 +135,7 @@ public sealed class ApplicationReviewTests
         var app = InStatus(ApplicationStatus.InReview);
 
         // The empty reason proves that the actor is checked before the data.
-        AssertRefused(app, DomainErrors.NotAssignee, () => app.Approve(OtherLecturerId, Step2, Later));
+        AssertRefused(app, DomainErrors.NotAssignee, () => app.Approve(OtherLecturerId, WorkflowSteps, Later));
         AssertRefused(app, DomainErrors.NotAssignee, () => app.Reject(OtherLecturerId, "", Later));
         AssertRefused(app, DomainErrors.NotAssignee, () => app.RequestInfo(OtherLecturerId, "", Later));
     }
@@ -262,7 +275,7 @@ public sealed class ApplicationReviewTests
             () => app.RemoveDocument(2, 999, Later),
             () => app.Submit(2, Step1, Later),
             () => app.Claim(1, UserRole.Student, Step2, Later),
-            () => app.Approve(2, null, Later),
+            () => app.Approve(2, WorkflowSteps, Later),
             () => app.Reject(2, "", Later),
             () => app.RequestInfo(2, "", Later),
             () => app.Resubmit(2, Later)

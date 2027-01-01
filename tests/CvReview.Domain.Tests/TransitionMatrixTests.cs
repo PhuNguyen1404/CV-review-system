@@ -95,7 +95,7 @@ public sealed class TransitionMatrixTests
                 app.Claim(LecturerId, UserRole.Lecturer, Step1, Later);
                 break;
             case nameof(Application.Approve):
-                app.Approve(reviewer, Step2, Later);
+                app.Approve(reviewer, WorkflowSteps, Later);
                 break;
             case nameof(Application.Reject):
                 app.Reject(reviewer, "Lý do", Later);

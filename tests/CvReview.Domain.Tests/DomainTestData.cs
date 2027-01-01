@@ -9,6 +9,7 @@ internal static class DomainTestData
 
     public static readonly WorkflowStep Step1 = new(1, 1, 1, "Giảng viên duyệt", UserRole.Lecturer);
     public static readonly WorkflowStep Step2 = new(2, 1, 2, "Trưởng khoa duyệt", UserRole.Dean);
+    public static readonly WorkflowStep[] WorkflowSteps = [Step1, Step2];
 
     public static Application NewDraft(long applicantId = 1) =>
         Application.Create(applicantId, 1, "Học bổng A", "{}", Now);
@@ -38,7 +39,7 @@ internal static class DomainTestData
         if (status == ApplicationStatus.Approved || atStep == 2)
         {
             app.Claim(LecturerId, UserRole.Lecturer, Step1, Now);
-            app.Approve(LecturerId, Step2, Now);
+            app.Approve(LecturerId, WorkflowSteps, Now);
         }
 
         if (status == ApplicationStatus.Submitted)
@@ -55,7 +56,7 @@ internal static class DomainTestData
             case ApplicationStatus.InReview:
                 break;
             case ApplicationStatus.Approved:
-                app.Approve(reviewerId, null, Now);
+                app.Approve(reviewerId, WorkflowSteps, Now);
                 break;
             case ApplicationStatus.Rejected:
                 app.Reject(reviewerId, "Không đạt", Now);

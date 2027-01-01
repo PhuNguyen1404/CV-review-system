@@ -21,7 +21,7 @@ public sealed class ReviewQueueTests(ApiFactory factory) : IClassFixture<ApiFact
         var a = await ApplicationFlow.CreateSubmittedAsync(factory, student1, SeedUsers.Student1);
         var b = await ApplicationFlow.CreateSubmittedAsync(factory, student2, SeedUsers.Student2);
         await DomainFlow.ClaimAsync(factory, b, SeedUsers.Lecturer2);
-        await DomainFlow.ApproveAsync(factory, b, SeedUsers.Lecturer2, nextStepId: 2);
+        await DomainFlow.ApproveAsync(factory, b, SeedUsers.Lecturer2);
         var c = await ApplicationFlow.CreateSubmittedAsync(factory, lecturer1, SeedUsers.Lecturer1);
         var d = await ApplicationFlow.CreateSubmittedAsync(factory, student2, SeedUsers.Student2);
         var e = await ApplicationFlow.CreateSubmittedAsync(factory, student2, SeedUsers.Student2);
@@ -68,7 +68,7 @@ public sealed class ReviewQueueTests(ApiFactory factory) : IClassFixture<ApiFact
 
         var id = await ApplicationFlow.CreateSubmittedAsync(factory, student1, SeedUsers.Student1);
         await DomainFlow.ClaimAsync(factory, id, SeedUsers.Lecturer2);
-        await DomainFlow.ApproveAsync(factory, id, SeedUsers.Lecturer2, nextStepId: 2);
+        await DomainFlow.ApproveAsync(factory, id, SeedUsers.Lecturer2);
         await DomainFlow.ClaimAsync(factory, id, SeedUsers.Dean1);
         await DomainFlow.RequestInfoAsync(factory, id, SeedUsers.Dean1, "Cần bổ sung bảng điểm.");
         await DomainFlow.ResubmitAsync(factory, id, SeedUsers.Student1);

@@ -17,13 +17,14 @@ public static class DomainFlow
             app.Claim(actor.Id, actor.Role, step, now);
         });
 
-    public static Task ApproveAsync(ApiFactory f, long id, string email, int? nextStepId) =>
+    public static Task ApproveAsync(ApiFactory f, long id, string email) =>
         ActAsync(f, id, email, AuditActions.Approved, async (db, app, actor, now) =>
         {
-            var next = nextStepId is null
-                ? null
-                : await db.WorkflowSteps.SingleAsync(s => s.Id == nextStepId);
-            app.Approve(actor.Id, next, now);
+            var steps = await db.WorkflowSteps
+                .Where(s => s.ApplicationTypeId == app.ApplicationTypeId)
+                .OrderBy(s => s.StepOrder)
+                .ToListAsync();
+            app.Approve(actor.Id, steps, now);
         });
 
     public static Task RequestInfoAsync(ApiFactory f, long id, string email, string reason) =>
