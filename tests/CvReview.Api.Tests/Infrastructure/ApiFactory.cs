@@ -103,6 +103,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["Storage:RootPath"] = StorageRoot,
             ["RateLimiting:LoginPermitPerMinute"] = "1000",
             ["Seed:DefaultPassword"] = SeedUsers.Password,
+            ["Outbox:Enabled"] = "false",
         };
         foreach (var (key, value) in ExtraSettings)
         {

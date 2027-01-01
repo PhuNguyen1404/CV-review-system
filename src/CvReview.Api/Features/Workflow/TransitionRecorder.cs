@@ -1,4 +1,6 @@
+using System.Text.Json;
 using CvReview.Api.Data;
+using CvReview.Api.Outbox;
 using CvReview.Domain;
 
 namespace CvReview.Api.Features.Workflow;
@@ -21,6 +23,19 @@ public sealed class TransitionRecorder(AppDbContext db) : IUseCase
         if (review is not null)
         {
             db.Reviews.Add(review);
+        }
+
+        if (app.Status is ApplicationStatus.Approved or ApplicationStatus.Rejected or ApplicationStatus.NeedsInfo)
+        {
+            var payload = new StatusChangedPayload(
+                app.Id,
+                app.ApplicantId,
+                app.Status.ToString(),
+                app.Status == ApplicationStatus.Approved ? null : detail);
+            db.OutboxMessages.Add(OutboxMessage.Create(
+                OutboxMessageTypes.StatusChanged,
+                JsonSerializer.Serialize(payload, JsonSerializerOptions.Web),
+                now));
         }
     }
 }
