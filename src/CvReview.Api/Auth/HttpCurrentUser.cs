@@ -11,6 +11,9 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 
     public UserRole Role => TryReadRole(accessor.HttpContext?.User, out var role) ? role : throw InvalidClaims();
 
+    public Guid SessionId =>
+        TryReadSessionId(accessor.HttpContext?.User, out var id) ? id : throw InvalidClaims();
+
     // Also used by AuthSetup when a token is validated, so that only tokens this class can read are accepted.
     internal static bool TryReadId(ClaimsPrincipal? user, out long id)
     {
@@ -41,6 +44,12 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
         authVersion = 0;
         return SingleClaim(user, "auth_version") is { } value
             && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out authVersion);
+    }
+
+    internal static bool TryReadSessionId(ClaimsPrincipal? user, out Guid id)
+    {
+        id = Guid.Empty;
+        return SingleClaim(user, "sid") is { } value && Guid.TryParseExact(value, "D", out id);
     }
 
     private static string? SingleClaim(ClaimsPrincipal? user, string type) =>
