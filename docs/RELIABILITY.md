@@ -14,7 +14,7 @@ Lỗi nghiệp vụ không bao giờ thành 500.
 | 404 | `document_not_found`, `not_found`, `file_missing` |
 | 413 | `file_too_large` |
 | 400 | `validation_failed` (lỗi model binding, phân trang, enum trong query) |
-| 401 | `unauthorized`, `invalid_credentials` |
+| 401 | `unauthorized`, `invalid_credentials`, `invalid_refresh_token` |
 | 429 | `rate_limited` |
 | 500 | `internal_error` (mọi lỗi còn lại) |
 

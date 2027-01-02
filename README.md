@@ -64,6 +64,12 @@ Draft
 | `tests/CvReview.Api.Tests` | Integration tests cho API và quyền truy cập. |
 | `docs/` | Đặc tả sản phẩm, kiến trúc, bảo mật, độ tin cậy và quyết định thiết kế. |
 
+## Thử nhanh
+
+1. Chạy PostgreSQL ở `localhost:5432`, rồi chạy API: `dotnet run --project src/CvReview.Api`. Swagger ở `http://localhost:5080/swagger`.
+2. Mở `src/CvReview.Api/CvReview.Api.http` bằng client hỗ trợ file `.http` (VS Code REST Client, JetBrains, Visual Studio) và chạy lần lượt các request. Các request có `# @name` được nối với nhau qua biến `{{tên.response.body.$.field}}`.
+3. Phần cuối file là luồng phiên: `login` lấy `refreshToken`; `/api/auth/refresh` đổi lấy cặp token mới; `/api/auth/logout` thu hồi phiên; `/api/auth/logout-all` thu hồi mọi phiên của người dùng. Chi tiết và quy tắc phiên: [Bảo mật](./docs/SECURITY.md#phiên-và-refresh-token).
+
 ## Tài liệu dự án
 
 - [Kiến trúc](./ARCHITECTURE.md)
