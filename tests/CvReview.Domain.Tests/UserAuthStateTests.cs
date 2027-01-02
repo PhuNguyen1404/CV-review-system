@@ -45,6 +45,20 @@ public sealed class UserAuthStateTests
         Assert.Equal(1, user.AuthVersion);
     }
 
+    // TC-27
+    [Fact]
+    public void Signing_out_everywhere_invalidates_existing_authentication_state()
+    {
+        var user = new User("student@example.edu", "Student", "hash", UserRole.Student, Now);
+        user.Deactivate();
+        user.Activate();
+
+        user.SignOutEverywhere();
+
+        Assert.Equal(3, user.AuthVersion);
+        Assert.True(user.IsActive);
+    }
+
     [Fact]
     public void Changing_role_to_the_same_role_keeps_authentication_state()
     {

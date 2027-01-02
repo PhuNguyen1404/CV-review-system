@@ -121,5 +121,7 @@ public sealed class User
         LockedUntil = null;
     }
 
+    public void SignOutEverywhere() => RevokeTokens();
+
     private void RevokeTokens() => AuthVersion = checked(AuthVersion + 1);
 }
