@@ -14,7 +14,7 @@ Lỗi nghiệp vụ không bao giờ thành 500.
 | 404 | `document_not_found`, `not_found`, `file_missing` |
 | 413 | `file_too_large` |
 | 400 | `validation_failed` (lỗi model binding, phân trang, enum trong query) |
-| 401 | `unauthorized`, `invalid_credentials` |
+| 401 | `unauthorized`, `invalid_credentials`, `invalid_refresh_token` |
 | 429 | `rate_limited` |
 | 500 | `internal_error` (mọi lỗi còn lại) |
 
@@ -27,6 +27,12 @@ Danh sách mã đầy đủ và tên hằng số: `src/CvReview.Domain/DomainErr
 
 Mọi hành động thay đổi trạng thái nhận `rowVersion` đã thấy. Lệch version thì trả 409 `concurrency_conflict`.
 Chi tiết và lý do: [ADR 0002](design-docs/0002-optimistic-concurrency.md).
+
+Một số use case không nhận `rowVersion` mà tự kiểm xung đột (`xmin`) và tự thử lại: đăng nhập, logout, logout-all
+(refresh thì trả 401, xem SECURITY). Hết số lần thử thì cũng trả 409 `concurrency_conflict`.
+Với mọi 409 `concurrency_conflict`, `retryable` là `false`: client không tự gửi lại request y nguyên. Hành động có
+`rowVersion` thì tải lại rồi quyết định; đăng nhập, logout và logout-all thì để người dùng làm lại.
+Chi tiết: [SECURITY](SECURITY.md#xác-thực-jwt).
 
 ## Transaction
 

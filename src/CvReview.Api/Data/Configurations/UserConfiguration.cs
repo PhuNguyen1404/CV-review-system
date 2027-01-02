@@ -15,6 +15,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // Sentinel true: EF sends an explicit false on insert instead of leaving it to the database default.
         // EF Core 10 already infers this sentinel from HasDefaultValue(true); stated so it does not hang on that.
         builder.Property(u => u.IsActive).HasDefaultValue(true).HasSentinel(true);
+        // Npgsql maps a uint row version to the xmin system column: parallel wrong passwords are all counted.
+        builder.Property(u => u.Version).IsRowVersion();
         builder.HasIndex(u => u.Email).IsUnique();
     }
 }

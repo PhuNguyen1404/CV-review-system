@@ -8,6 +8,7 @@ public static class ApiErrorCodes
     public const string MethodNotAllowed = "method_not_allowed";
     public const string ValidationFailed = "validation_failed";
     public const string InvalidCredentials = "invalid_credentials";
+    public const string InvalidRefreshToken = "invalid_refresh_token";
     public const string RateLimited = "rate_limited";
     public const string ConcurrencyConflict = "concurrency_conflict";
     public const string Duplicate = "duplicate";

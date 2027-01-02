@@ -27,9 +27,13 @@ public class ApiExceptionHandlerTests
 
     private sealed class TestAuthTokenStateValidator : IAuthTokenStateValidator
     {
-        public Task<bool> IsCurrentAsync(long userId, UserRole role, long authVersion, CancellationToken ct) =>
+        public Task<bool> IsCurrentAsync(
+            long userId, UserRole role, long authVersion, Guid sessionId, CancellationToken ct) =>
             Task.FromResult(true);
     }
+
+    // The stand-in validator accepts any session, so only the shape of the claim matters.
+    private const string SessionId = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
     private static readonly Dictionary<string, int> ExpectedDomainStatuses = new()
     {
@@ -240,9 +244,24 @@ public class ApiExceptionHandlerTests
         await using var app = await StartPipelineAsync();
 
         var response = await GetLockedAsync(
-            app, Token(("sub", "7"), ("role", "Student"), ("auth_version", "0")));
+            app, Token(("sub", "7"), ("role", "Student"), ("auth_version", "0"), ("sid", SessionId)));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // TC-45
+    [Theory]
+    [InlineData(null)]
+    [InlineData("abc")]
+    [InlineData("0f8fad5bd9cb469fa16570867728950e")]
+    public async Task Pipeline_TokenWithoutReadableSessionId_Is401(string? sid)
+    {
+        await using var app = await StartPipelineAsync();
+        (string, string)[] claims = [("sub", "7"), ("role", "Student"), ("auth_version", "0")];
+
+        var response = await GetLockedAsync(app, Token(sid is null ? claims : [.. claims, ("sid", sid)]));
+
+        await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
     }
 
     [Theory]
@@ -254,7 +273,8 @@ public class ApiExceptionHandlerTests
     {
         await using var app = await StartPipelineAsync();
 
-        var response = await GetLockedAsync(app, Token(("sub", sub), ("role", role), ("auth_version", "0")));
+        var response = await GetLockedAsync(
+            app, Token(("sub", sub), ("role", role), ("auth_version", "0"), ("sid", SessionId)));
 
         await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
     }
@@ -264,7 +284,7 @@ public class ApiExceptionHandlerTests
     {
         await using var app = await StartPipelineAsync();
 
-        var response = await GetLockedAsync(app, Token(("sub", "7"), ("auth_version", "0")));
+        var response = await GetLockedAsync(app, Token(("sub", "7"), ("auth_version", "0"), ("sid", SessionId)));
 
         await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
     }
@@ -274,7 +294,7 @@ public class ApiExceptionHandlerTests
     {
         await using var app = await StartPipelineAsync();
 
-        var response = await GetLockedAsync(app, Token(("sub", "7"), ("role", "Student")));
+        var response = await GetLockedAsync(app, Token(("sub", "7"), ("role", "Student"), ("sid", SessionId)));
 
         await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
     }

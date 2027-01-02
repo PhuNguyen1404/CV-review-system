@@ -102,6 +102,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["Jwt:SigningKey"] = SigningKey,
             ["Storage:RootPath"] = StorageRoot,
             ["RateLimiting:LoginPermitPerMinute"] = "1000",
+            ["RateLimiting:RefreshPermitPerMinute"] = "1000",
             ["Seed:DefaultPassword"] = SeedUsers.Password,
             ["Outbox:Enabled"] = "false",
         };

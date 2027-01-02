@@ -14,11 +14,12 @@ namespace CvReview.Api.Auth;
 public static class RateLimitPolicies
 {
     public const string Login = "login";
+    public const string Refresh = "refresh";
 }
 
 public static class AuthSetup
 {
-    private const int LoginWindowSeconds = 60;
+    private const int RateLimitWindowSeconds = 60;
 
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration config)
     {
@@ -42,15 +43,40 @@ public static class AuthSetup
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddSingleton<JwtTokenService>();
 
+        services.AddOptions<LockoutOptions>()
+            .Bind(config.GetSection(LockoutOptions.SectionName))
+            .Validate(
+                o => o.MaxFailedAttempts is >= 1 and <= 100,
+                "Auth:Lockout:MaxFailedAttempts must be between 1 and 100.")
+            .Validate(
+                o => o.FailureWindowMinutes is >= 1 and <= 1440,
+                "Auth:Lockout:FailureWindowMinutes must be between 1 and 1440.")
+            .Validate(
+                o => o.LockoutMinutes is >= 1 and <= 1440,
+                "Auth:Lockout:LockoutMinutes must be between 1 and 1440.")
+            .ValidateOnStart();
+
+        services.AddOptions<SessionOptions>()
+            .Bind(config.GetSection(SessionOptions.SectionName))
+            .Validate(
+                o => o.RefreshTokenDays is >= 1 and <= 90,
+                "Auth:Sessions:RefreshTokenDays must be between 1 and 90.")
+            .Validate(
+                o => o.MaxActiveSessionsPerUser is >= 1 and <= 100,
+                "Auth:Sessions:MaxActiveSessionsPerUser must be between 1 and 100.")
+            .ValidateOnStart();
+
         services.AddOptions<RateLimitingOptions>()
             .Bind(config.GetSection(RateLimitingOptions.SectionName))
             .Validate(o => o.LoginPermitPerMinute >= 1, "RateLimiting:LoginPermitPerMinute must be at least 1.")
+            .Validate(o => o.RefreshPermitPerMinute >= 1, "RateLimiting:RefreshPermitPerMinute must be at least 1.")
             .ValidateOnStart();
 
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.AddPolicy(RateLimitPolicies.Login, LoginPartition);
+            o.AddPolicy(RateLimitPolicies.Login, context => PartitionByIp(context, l => l.LoginPermitPerMinute));
+            o.AddPolicy(RateLimitPolicies.Refresh, context => PartitionByIp(context, l => l.RefreshPermitPerMinute));
             o.OnRejected = OnRejectedAsync;
         });
 
@@ -74,37 +100,40 @@ public static class AuthSetup
 
     // A signed token is not enough: its id, role and auth_version must be ones HttpCurrentUser can read (C-17),
     // and the account must still be active with the same role and auth_version in the database, so that
-    // deactivating a user or changing their role or password revokes tokens already issued.
+    // deactivating a user or changing their role or password revokes tokens already issued. The session named
+    // by sid must still be usable, so that revoking it ends its access tokens at once.
     // Failing here answers 401 on every [Authorize] endpoint, before any use case runs.
     private static async Task ValidateClaimsAndAccountState(TokenValidatedContext context)
     {
         if (!HttpCurrentUser.TryReadId(context.Principal, out var userId)
             || !HttpCurrentUser.TryReadRole(context.Principal, out var role)
-            || !HttpCurrentUser.TryReadAuthVersion(context.Principal, out var authVersion))
+            || !HttpCurrentUser.TryReadAuthVersion(context.Principal, out var authVersion)
+            || !HttpCurrentUser.TryReadSessionId(context.Principal, out var sessionId))
         {
             context.Fail("Invalid token claims.");
             return;
         }
 
         var stateValidator = context.HttpContext.RequestServices.GetRequiredService<IAuthTokenStateValidator>();
-        if (!await stateValidator.IsCurrentAsync(userId, role, authVersion, context.HttpContext.RequestAborted))
+        if (!await stateValidator.IsCurrentAsync(
+                userId, role, authVersion, sessionId, context.HttpContext.RequestAborted))
         {
             context.Fail("The token is no longer valid.");
         }
     }
 
-    private static RateLimitPartition<string> LoginPartition(HttpContext context)
+    private static RateLimitPartition<string> PartitionByIp(
+        HttpContext context, Func<RateLimitingOptions, int> permits)
     {
-        // Validated at startup (ValidateOnStart), so a bad value stops the app instead of failing each login.
-        var permitLimit = context.RequestServices
-            .GetRequiredService<IOptions<RateLimitingOptions>>().Value.LoginPermitPerMinute;
+        // Validated at startup (ValidateOnStart), so a bad value stops the app instead of failing each request.
+        var permitLimit = permits(context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value);
 
         return RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permitLimit,
-                Window = TimeSpan.FromSeconds(LoginWindowSeconds),
+                Window = TimeSpan.FromSeconds(RateLimitWindowSeconds),
                 QueueLimit = 0,
             });
     }
@@ -112,7 +141,7 @@ public static class AuthSetup
     private static async ValueTask OnRejectedAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {
         var httpContext = context.HttpContext;
-        httpContext.Response.Headers.RetryAfter = LoginWindowSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        httpContext.Response.Headers.RetryAfter = RateLimitWindowSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var problem = new ProblemDetails
         {

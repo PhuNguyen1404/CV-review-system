@@ -140,3 +140,52 @@ Content-Type: application/json
 # @name applicationHistory
 GET {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/history
 Authorization: Bearer {{deanLogin.response.body.$.accessToken}}
+
+###
+# Luồng phiên: đăng nhập lấy refresh token, đổi lấy cặp token mới, rồi đăng xuất.
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "student1@example.edu",
+  "password": "Passw0rd!"
+}
+
+###
+# Refresh token dùng một lần: gọi lại với token cũ sẽ thu hồi cả phiên.
+# @name refresh
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
+}
+
+###
+# Thu hồi phiên chứa refreshToken. Luôn 204; access token của phiên mất hiệu lực ngay.
+# @name logout
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{refresh.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
+
+###
+# Đăng nhập lại (phiên trên đã bị thu hồi) để thử đăng xuất mọi phiên.
+# @name loginForLogoutAll
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "student1@example.edu",
+  "password": "Passw0rd!"
+}
+
+###
+# Thu hồi mọi phiên của người dùng. Luôn 204.
+# @name logoutAll
+POST {{baseUrl}}/api/auth/logout-all
+Authorization: Bearer {{loginForLogoutAll.response.body.$.accessToken}}
