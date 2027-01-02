@@ -27,6 +27,14 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
         AccessTokenMinutes = 60,
     };
 
+    // A usable session of student1, so that a hand-made token is refused only for what its test breaks.
+    private async Task<Guid> SessionIdAsync()
+    {
+        var response = await LoginAsync(factory.CreateClient(), SeedUsers.Student1, SeedUsers.Password);
+        var body = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        return Guid.ParseExact(new JsonWebToken(body!.AccessToken).GetClaim("sid").Value, "D");
+    }
+
     private async Task<long> StudentIdAsync()
     {
         long id = 0;
@@ -48,7 +56,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Theory]
     [InlineData(SeedUsers.Student1)]
     [InlineData("  Student1@Example.EDU ")]
-    public async Task CorrectCredentials_ReturnTokenThatExpiresInAnHour(string email)
+    public async Task CorrectCredentials_ReturnTokenThatExpiresInAQuarterHour(string email)
     {
         // Stopped for this test: the time the server reads is then the one read below.
         factory.Clock.AutoAdvanceAmount = TimeSpan.Zero;
@@ -60,7 +68,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var body = await response.Content.ReadFromJsonAsync<LoginResponse>();
             Assert.NotNull(body);
             Assert.NotEmpty(body.AccessToken);
-            Assert.Equal(factory.Clock.GetUtcNow().AddMinutes(60), body.ExpiresAt);
+            Assert.Equal(factory.Clock.GetUtcNow().AddMinutes(15), body.ExpiresAt);
         }
         finally
         {
@@ -114,7 +122,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var options = TestJwtOptions("another-signing-key-0123456789abcdef-012345");
         var token = new JwtTokenService(Options.Create(options), new FakeTimeProvider(DateTimeOffset.UtcNow))
-            .Create(await StudentIdAsync(), UserRole.Student, 0).Token;
+            .Create(await StudentIdAsync(), UserRole.Student, 0, await SessionIdAsync()).Token;
 
         var response = await GetMeAsync(token);
 
@@ -126,7 +134,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(-2));
         var token = new JwtTokenService(Options.Create(TestJwtOptions()), clock)
-            .Create(await StudentIdAsync(), UserRole.Student, 0).Token;
+            .Create(await StudentIdAsync(), UserRole.Student, 0, await SessionIdAsync()).Token;
 
         var response = await GetMeAsync(token);
 
@@ -149,6 +157,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
                 ["sub"] = (await StudentIdAsync()).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["role"] = "Admin",
                 ["auth_version"] = "0",
+                ["sid"] = (await SessionIdAsync()).ToString("D"),
             },
         });
 
@@ -161,7 +170,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Me_ForUserThatDoesNotExist_Is401()
     {
         var token = new JwtTokenService(Options.Create(TestJwtOptions()), factory.Clock)
-            .Create(long.MaxValue, UserRole.Student, 0).Token;
+            .Create(long.MaxValue, UserRole.Student, 0, await SessionIdAsync()).Token;
 
         var response = await GetMeAsync(token);
 

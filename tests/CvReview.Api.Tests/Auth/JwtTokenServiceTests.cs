@@ -35,7 +35,9 @@ public class JwtTokenServiceTests
         var clock = ClockAt(TimeSpan.Zero);
         var service = new JwtTokenService(Options.Create(ValidOptions()), clock);
 
-        var access = service.Create(42, UserRole.Lecturer, 0);
+        var sessionId = Guid.NewGuid();
+
+        var access = service.Create(42, UserRole.Lecturer, 0, sessionId);
 
         Assert.Equal(clock.GetUtcNow().AddMinutes(60), access.ExpiresAt);
         var result = await ValidateAsync(access.Token, ValidOptions());
@@ -43,6 +45,7 @@ public class JwtTokenServiceTests
         Assert.Equal("42", result.ClaimsIdentity.FindFirst("sub")?.Value);
         Assert.Equal("Lecturer", result.ClaimsIdentity.FindFirst("role")?.Value);
         Assert.Equal("0", result.ClaimsIdentity.FindFirst("auth_version")?.Value);
+        Assert.Equal(sessionId.ToString("D"), result.ClaimsIdentity.FindFirst("sid")?.Value);
         Assert.Equal("42", result.ClaimsIdentity.Name);
         Assert.True(new ClaimsPrincipal(result.ClaimsIdentity).IsInRole("Lecturer"));
         Assert.True(Guid.TryParse(result.ClaimsIdentity.FindFirst("jti")?.Value, out _));
@@ -55,8 +58,10 @@ public class JwtTokenServiceTests
     {
         var service = new JwtTokenService(Options.Create(ValidOptions()), ClockAt(TimeSpan.Zero));
 
-        var first = new JsonWebToken(service.Create(1, UserRole.Student, 0).Token);
-        var second = new JsonWebToken(service.Create(1, UserRole.Student, 0).Token);
+        var sessionId = Guid.NewGuid();
+
+        var first = new JsonWebToken(service.Create(1, UserRole.Student, 0, sessionId).Token);
+        var second = new JsonWebToken(service.Create(1, UserRole.Student, 0, sessionId).Token);
 
         Assert.NotEqual(first.Id, second.Id);
     }
@@ -75,7 +80,8 @@ public class JwtTokenServiceTests
             default: other.Audience = "someone-else"; break;
         }
 
-        var access = new JwtTokenService(Options.Create(other), ClockAt(TimeSpan.Zero)).Create(1, UserRole.Student, 0);
+        var access = new JwtTokenService(Options.Create(other), ClockAt(TimeSpan.Zero))
+            .Create(1, UserRole.Student, 0, Guid.NewGuid());
 
         Assert.False((await ValidateAsync(access.Token, ValidOptions())).IsValid);
     }
@@ -85,7 +91,7 @@ public class JwtTokenServiceTests
     {
         var service = new JwtTokenService(Options.Create(ValidOptions()), ClockAt(TimeSpan.FromMinutes(-62)));
 
-        var access = service.Create(1, UserRole.Student, 0);
+        var access = service.Create(1, UserRole.Student, 0, Guid.NewGuid());
 
         var result = await ValidateAsync(access.Token, ValidOptions());
         Assert.IsType<SecurityTokenExpiredException>(result.Exception);
@@ -147,10 +153,26 @@ public class JwtTokenServiceTests
     [Fact]
     public void CurrentUser_ReadsClaims()
     {
-        var user = CurrentUser(("sub", "7"), ("role", "dean"));
+        var sessionId = Guid.NewGuid();
+        var user = CurrentUser(("sub", "7"), ("role", "dean"), ("sid", sessionId.ToString("D")));
 
         Assert.Equal(7, user.Id);
         Assert.Equal(UserRole.Dean, user.Role);
+        Assert.Equal(sessionId, user.SessionId);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("abc")]
+    [InlineData("0f8fad5bd9cb469fa16570867728950e")]
+    public void CurrentUser_RejectsMissingOrMalformedSessionId(string? sid)
+    {
+        var user = sid is null ? CurrentUser(("sub", "7")) : CurrentUser(("sub", "7"), ("sid", sid));
+
+        var error = Assert.Throws<ApiException>(() => user.SessionId);
+
+        Assert.Equal(401, error.StatusCode);
+        Assert.Equal(ApiErrorCodes.Unauthorized, error.Code);
     }
 
     [Theory]
