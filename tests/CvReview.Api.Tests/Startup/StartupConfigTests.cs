@@ -58,6 +58,25 @@ public sealed class StartupConfigTests : IDisposable
         Assert.Contains("RateLimiting:LoginPermitPerMinute", error.ToString());
     }
 
+    [Theory]
+    [InlineData("Auth:Lockout:MaxFailedAttempts", "0")]
+    [InlineData("Auth:Lockout:MaxFailedAttempts", "101")]
+    [InlineData("Auth:Lockout:FailureWindowMinutes", "0")]
+    [InlineData("Auth:Lockout:FailureWindowMinutes", "1441")]
+    [InlineData("Auth:Lockout:LockoutMinutes", "0")]
+    [InlineData("Auth:Lockout:LockoutMinutes", "1441")]
+    public void LockoutSettingOutOfRange_StopsStartupAndNamesTheKey(string key, string value)
+    {
+        using var factory = Factory(b => b
+            .UseSetting("ConnectionStrings:Default", UnusedConnectionString)
+            .UseSetting("Storage:RootPath", Path.Combine(_tempRoot, "uploads"))
+            .UseSetting(key, value));
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains($"{key} must be between", error.ToString());
+    }
+
     [Fact]
     public void StorageRootThatCannotBeCreated_StopsStartup()
     {
