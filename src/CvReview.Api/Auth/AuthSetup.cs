@@ -42,6 +42,19 @@ public static class AuthSetup
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddSingleton<JwtTokenService>();
 
+        services.AddOptions<LockoutOptions>()
+            .Bind(config.GetSection(LockoutOptions.SectionName))
+            .Validate(
+                o => o.MaxFailedAttempts is >= 1 and <= 100,
+                "Auth:Lockout:MaxFailedAttempts must be between 1 and 100.")
+            .Validate(
+                o => o.FailureWindowMinutes is >= 1 and <= 1440,
+                "Auth:Lockout:FailureWindowMinutes must be between 1 and 1440.")
+            .Validate(
+                o => o.LockoutMinutes is >= 1 and <= 1440,
+                "Auth:Lockout:LockoutMinutes must be between 1 and 1440.")
+            .ValidateOnStart();
+
         services.AddOptions<RateLimitingOptions>()
             .Bind(config.GetSection(RateLimitingOptions.SectionName))
             .Validate(o => o.LoginPermitPerMinute >= 1, "RateLimiting:LoginPermitPerMinute must be at least 1.")

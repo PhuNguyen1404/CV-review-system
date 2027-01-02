@@ -10,6 +10,12 @@ public sealed class User
     public long AuthVersion { get; private set; }
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAt { get; private set; }
+    public int FailedLoginCount { get; private set; }
+    public DateTimeOffset? FirstFailedLoginAt { get; private set; }
+    public DateTimeOffset? LockedUntil { get; private set; }
+
+    // Concurrency token, set by the database.
+    public uint Version { get; private set; }
 
     // For EF Core materialization.
     private User()
@@ -74,6 +80,45 @@ public sealed class User
 
         IsActive = true;
         RevokeTokens();
+    }
+
+    public bool IsLockedOut(DateTimeOffset now) => LockedUntil is { } until && now < until;
+
+    /// <summary>Counts a wrong password. True when this attempt is the one that locks the account.</summary>
+    public bool RecordFailedLogin(DateTimeOffset now, LockoutPolicy policy)
+    {
+        // Attempts during a lockout do not extend it.
+        if (IsLockedOut(now))
+        {
+            return false;
+        }
+
+        if (FirstFailedLoginAt is not { } first || now - first >= policy.FailureWindow)
+        {
+            FailedLoginCount = 1;
+            FirstFailedLoginAt = now;
+        }
+        else
+        {
+            FailedLoginCount++;
+        }
+
+        if (FailedLoginCount < policy.MaxFailedAttempts)
+        {
+            return false;
+        }
+
+        LockedUntil = now + policy.LockoutDuration;
+        FailedLoginCount = 0;
+        FirstFailedLoginAt = null;
+        return true;
+    }
+
+    public void RecordSuccessfulLogin()
+    {
+        FailedLoginCount = 0;
+        FirstFailedLoginAt = null;
+        LockedUntil = null;
     }
 
     private void RevokeTokens() => AuthVersion = checked(AuthVersion + 1);
