@@ -13,6 +13,6 @@ Ghi lại những gì đã quyết định làm sau. Khi xong một mục thì x
 | Chuyển tiếp IP client qua reverse proxy | Rate limit hiện dựa trên địa chỉ IP mà ứng dụng nhìn thấy | Đặt API sau reverse proxy và cần giới hạn theo IP client thực |
 | Phân trang/quan sát dữ liệu lịch sử lớn | Lịch sử trả tối đa 500 dòng cũ nhất, không báo còn dữ liệu; hàng chờ chưa có index theo `updated_at` | Có nhu cầu xem tiếp lịch sử hoặc dữ liệu đủ lớn để cần index hàng chờ |
 | Một số kiểm tra và chuẩn hóa còn trùng lặp | Bộ giới hạn độ dài được khai báo ở nhiều nơi; `Review.Normalize` lặp logic với `AuditLog` | Khi sửa quy tắc liên quan hoặc phát sinh lỗi không đồng nhất |
-| Bổ sung kiểm thử truy vấn hàng chờ và đồng thời | Còn các trường hợp lọc hàng chờ chưa loại dữ liệu nhiễu và tranh chấp claim cần kiểm tra lặp lại với PostgreSQL | Có PostgreSQL trong môi trường kiểm thử; hoàn tất cùng các test đã ghi trong kế hoạch cục bộ |
+| Làm cho kiểm thử tranh chấp nhận hồ sơ xác định hơn | TC-75 gửi hai request đồng thời nhưng chưa đồng bộ hóa để bảo đảm hai transaction chồng lấn | Khi cần kiểm chứng chắc chắn đường đua ở tầng cơ sở dữ liệu |
 | Chuẩn hóa phản hồi API ít phổ biến | Một số mã 4xx ngoài danh sách chuẩn có thể trả text/plain; controller chưa khai báo đầy đủ response metadata | Khi tích hợp client cần schema lỗi/OpenAPI ổn định cho mọi route |
 | Nhật ký append-only ngoài ChangeTracker | Cơ chế hiện tại ngăn sửa/xóa audit qua ChangeTracker của EF Core | Có code truy cập DB bỏ qua EF Core hoặc yêu cầu bảo đảm ở tầng cơ sở dữ liệu |

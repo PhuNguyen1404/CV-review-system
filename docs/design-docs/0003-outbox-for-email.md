@@ -24,7 +24,7 @@ hai bước duyệt, trong khi chưa có nhu cầu mở rộng độc lập.
 - Email có thể đến trễ vài giây so với thao tác duyệt, chấp nhận được cho bản đầu.
 - Người nhận có thể nhận email hai lần trong trường hợp hiếm (worker giao hai lần), nên nội dung email phải đủ để nhận biết trạng thái.
 - Cần thêm bảng `outbox_messages` và một worker nền chạy cùng process.
-- Email thật chưa có trong bản đầu: [docs/tech-debt.md](../tech-debt.md).
+- SMTP được tích hợp; môi trường phát triển có thể dùng Mailpit. Cấu hình SMTP production được theo dõi trong [docs/tech-debt.md](../tech-debt.md).
 
 ## Status
 
