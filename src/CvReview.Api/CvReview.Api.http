@@ -1,0 +1,142 @@
+@baseUrl = http://localhost:5080
+
+###
+# @name studentLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "student1@example.edu",
+  "password": "Passw0rd!"
+}
+
+###
+# @name createDraft
+POST {{baseUrl}}/api/applications
+Authorization: Bearer {{studentLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "typeCode": "SCHOLARSHIP",
+  "title": "Hồ sơ học bổng thử nghiệm",
+  "formData": {
+    "gpa": 3.6,
+    "motivation": "Đóng góp cho cộng đồng"
+  }
+}
+
+###
+# @name uploadDocument
+POST {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/documents
+Authorization: Bearer {{studentLogin.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=CvReviewBoundary
+
+--CvReviewBoundary
+Content-Disposition: form-data; name="file"; filename="bang-diem.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4
+%%EOF
+--CvReviewBoundary--
+
+###
+# Đọc lại hồ sơ để lấy rowVersion mới sau khi tải tài liệu lên.
+# @name studentApplication
+GET {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}
+Authorization: Bearer {{studentLogin.response.body.$.accessToken}}
+
+###
+# @name submitApplication
+POST {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/submit
+Authorization: Bearer {{studentLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "rowVersion": {{studentApplication.response.body.$.rowVersion}}
+}
+
+###
+# @name lecturerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "lecturer1@example.edu",
+  "password": "Passw0rd!"
+}
+
+###
+# @name lecturerQueue
+GET {{baseUrl}}/api/me/review-queue?status=Submitted
+Authorization: Bearer {{lecturerLogin.response.body.$.accessToken}}
+
+###
+# Đọc chi tiết để dùng rowVersion mới nhất khi claim.
+# @name lecturerApplication
+GET {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}
+Authorization: Bearer {{lecturerLogin.response.body.$.accessToken}}
+
+###
+# @name lecturerClaim
+POST {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/claim
+Authorization: Bearer {{lecturerLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "rowVersion": {{lecturerApplication.response.body.$.rowVersion}}
+}
+
+###
+# @name lecturerApprove
+POST {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/approve
+Authorization: Bearer {{lecturerLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "rowVersion": {{lecturerClaim.response.body.$.rowVersion}}
+}
+
+###
+# @name deanLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "dean1@example.edu",
+  "password": "Passw0rd!"
+}
+
+###
+# @name deanQueue
+GET {{baseUrl}}/api/me/review-queue?status=Submitted
+Authorization: Bearer {{deanLogin.response.body.$.accessToken}}
+
+###
+# @name deanApplication
+GET {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}
+Authorization: Bearer {{deanLogin.response.body.$.accessToken}}
+
+###
+# @name deanClaim
+POST {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/claim
+Authorization: Bearer {{deanLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "rowVersion": {{deanApplication.response.body.$.rowVersion}}
+}
+
+###
+# @name deanApprove
+POST {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/approve
+Authorization: Bearer {{deanLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "rowVersion": {{deanClaim.response.body.$.rowVersion}}
+}
+
+###
+# @name applicationHistory
+GET {{baseUrl}}/api/applications/{{createDraft.response.body.$.id}}/history
+Authorization: Bearer {{deanLogin.response.body.$.accessToken}}

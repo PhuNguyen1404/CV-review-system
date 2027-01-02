@@ -23,7 +23,7 @@ public sealed class LoginUseCase(
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Email == email, ct);
 
         var result = hasher.VerifyHashedPassword(user!, user?.PasswordHash ?? DummyHash, r.Password);
-        if (user is null || result == PasswordVerificationResult.Failed)
+        if (user is null || !user.IsActive || result == PasswordVerificationResult.Failed)
         {
             logger.LogInformation("Login failed");
             throw new ApiException(
@@ -32,7 +32,7 @@ public sealed class LoginUseCase(
                 "Email or password is incorrect.");
         }
 
-        var access = tokens.Create(user.Id, user.Role);
+        var access = tokens.Create(user.Id, user.Role, user.AuthVersion);
         logger.LogInformation("Login succeeded for user {UserId}", user.Id);
         return new LoginResponse(access.Token, access.ExpiresAt);
     }

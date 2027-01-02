@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using CvReview.Api.Errors;
+using CvReview.Domain;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,7 +31,7 @@ public static class AuthSetup
             {
                 o.MapInboundClaims = false;
                 o.TokenValidationParameters = CreateValidationParameters(jwt.Value);
-                o.Events = new JwtBearerEvents { OnTokenValidated = RejectUnreadableClaims };
+                o.Events = new JwtBearerEvents { OnTokenValidated = ValidateClaimsAndAccountState };
             });
 
         // Deny by default: a public endpoint has to say [AllowAnonymous].
@@ -71,16 +72,25 @@ public static class AuthSetup
         RoleClaimType = "role",
     };
 
-    // A signed token is not enough: its id and role must be ones HttpCurrentUser can read (C-17).
+    // A signed token is not enough: its id, role and auth_version must be ones HttpCurrentUser can read (C-17),
+    // and the account must still be active with the same role and auth_version in the database, so that
+    // deactivating a user or changing their role or password revokes tokens already issued.
     // Failing here answers 401 on every [Authorize] endpoint, before any use case runs.
-    private static Task RejectUnreadableClaims(TokenValidatedContext context)
+    private static async Task ValidateClaimsAndAccountState(TokenValidatedContext context)
     {
-        if (!HttpCurrentUser.TryReadId(context.Principal, out _) || !HttpCurrentUser.TryReadRole(context.Principal, out _))
+        if (!HttpCurrentUser.TryReadId(context.Principal, out var userId)
+            || !HttpCurrentUser.TryReadRole(context.Principal, out var role)
+            || !HttpCurrentUser.TryReadAuthVersion(context.Principal, out var authVersion))
         {
             context.Fail("Invalid token claims.");
+            return;
         }
 
-        return Task.CompletedTask;
+        var stateValidator = context.HttpContext.RequestServices.GetRequiredService<IAuthTokenStateValidator>();
+        if (!await stateValidator.IsCurrentAsync(userId, role, authVersion, context.HttpContext.RequestAborted))
+        {
+            context.Fail("The token is no longer valid.");
+        }
     }
 
     private static RateLimitPartition<string> LoginPartition(HttpContext context)

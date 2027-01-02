@@ -114,7 +114,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var options = TestJwtOptions("another-signing-key-0123456789abcdef-012345");
         var token = new JwtTokenService(Options.Create(options), new FakeTimeProvider(DateTimeOffset.UtcNow))
-            .Create(await StudentIdAsync(), UserRole.Student).Token;
+            .Create(await StudentIdAsync(), UserRole.Student, 0).Token;
 
         var response = await GetMeAsync(token);
 
@@ -126,7 +126,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(-2));
         var token = new JwtTokenService(Options.Create(TestJwtOptions()), clock)
-            .Create(await StudentIdAsync(), UserRole.Student).Token;
+            .Create(await StudentIdAsync(), UserRole.Student, 0).Token;
 
         var response = await GetMeAsync(token);
 
@@ -148,6 +148,7 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
             {
                 ["sub"] = (await StudentIdAsync()).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["role"] = "Admin",
+                ["auth_version"] = "0",
             },
         });
 
@@ -160,11 +161,72 @@ public sealed class LoginTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Me_ForUserThatDoesNotExist_Is401()
     {
         var token = new JwtTokenService(Options.Create(TestJwtOptions()), factory.Clock)
-            .Create(long.MaxValue, UserRole.Student).Token;
+            .Create(long.MaxValue, UserRole.Student, 0).Token;
 
         var response = await GetMeAsync(token);
 
         await ProblemAssert.AssertProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized");
+    }
+
+    [Fact]
+    public async Task InactiveUser_CannotUseExistingTokenOrLogin()
+    {
+        var client = await factory.LoginAsAsync(SeedUsers.Student1);
+        await factory.WithDbAsync(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.Email == SeedUsers.Student1);
+            user.Deactivate();
+            await db.SaveChangesAsync();
+        });
+
+        try
+        {
+            var authenticatedRequest = await client.GetAsync("/api/auth/me");
+            var loginRequest = await LoginAsync(factory.CreateClient(), SeedUsers.Student1, SeedUsers.Password);
+
+            await ProblemAssert.AssertProblemAsync(
+                authenticatedRequest, HttpStatusCode.Unauthorized, "unauthorized");
+            await ProblemAssert.AssertProblemAsync(loginRequest, HttpStatusCode.Unauthorized, "invalid_credentials");
+        }
+        finally
+        {
+            await factory.WithDbAsync(async db =>
+            {
+                var user = await db.Users.SingleAsync(u => u.Email == SeedUsers.Student1);
+                user.Activate();
+                await db.SaveChangesAsync();
+            });
+        }
+
+        var staleToken = await client.GetAsync("/api/auth/me");
+        await ProblemAssert.AssertProblemAsync(staleToken, HttpStatusCode.Unauthorized, "unauthorized");
+    }
+
+    [Fact]
+    public async Task RoleChange_InvalidatesExistingToken()
+    {
+        var client = await factory.LoginAsAsync(SeedUsers.Student1);
+        await factory.WithDbAsync(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.Email == SeedUsers.Student1);
+            user.ChangeRole(UserRole.Dean);
+            await db.SaveChangesAsync();
+        });
+
+        try
+        {
+            var response = await client.GetAsync("/api/auth/me");
+            await ProblemAssert.AssertProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized");
+        }
+        finally
+        {
+            await factory.WithDbAsync(async db =>
+            {
+                var user = await db.Users.SingleAsync(u => u.Email == SeedUsers.Student1);
+                user.ChangeRole(UserRole.Student);
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     private static async Task<string> BodyWithoutTraceIdAsync(HttpResponseMessage response)

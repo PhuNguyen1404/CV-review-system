@@ -12,6 +12,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.FullName).HasMaxLength(200);
         builder.Property(u => u.PasswordHash).HasMaxLength(500);
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
+        // Sentinel true: EF sends an explicit false on insert instead of leaving it to the database default.
+        // EF Core 10 already infers this sentinel from HasDefaultValue(true); stated so it does not hang on that.
+        builder.Property(u => u.IsActive).HasDefaultValue(true).HasSentinel(true);
         builder.HasIndex(u => u.Email).IsUnique();
     }
 }

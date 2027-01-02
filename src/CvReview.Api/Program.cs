@@ -3,6 +3,7 @@ using CvReview.Api.Auth;
 using CvReview.Api.Errors;
 using CvReview.Api.Features;
 using CvReview.Api.Infrastructure;
+using CvReview.Api.Outbox;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
@@ -13,6 +14,7 @@ builder.Services.AddControllers().AddJsonOptions(o =>
     o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddOpenApi();
 builder.Services.AddCvReviewInfrastructure(builder.Configuration);
+builder.Services.AddOutbox(builder.Configuration);
 
 var app = builder.Build();
 app.UseExceptionHandler();

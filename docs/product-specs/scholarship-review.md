@@ -61,10 +61,10 @@ Email được gửi sau khi trạng thái đã được lưu, qua outbox (xem [
 
 - 1 loại hồ sơ, 2 bước duyệt (Lecturer, rồi Dean) được tạo sẵn.
 - Lưu file trên ổ đĩa cục bộ.
-- Email được giả lập, xem bằng Mailpit khi chạy ở môi trường phát triển.
+- Email trạng thái được gửi qua SMTP; Mailpit dùng làm SMTP cục bộ trong môi trường phát triển. Cấu hình SMTP production chưa có.
 - Danh sách hồ sơ có phân trang và bộ lọc.
 - Không có endpoint "trả lại hồ sơ đã nhận".
 
 ## Làm sau
 
-Các mục này được ghi trong [docs/tech-debt.md](tech-debt.md): giao diện cấu hình quy trình, lưu file trên cloud, email thật, dashboard và hạn xử lý, trả lại hồ sơ đã nhận, dọn file mồ côi khi xóa file lỗi.
+Các mục này được ghi trong [docs/tech-debt.md](tech-debt.md): giao diện cấu hình quy trình, lưu file trên cloud, SMTP production, dashboard và hạn xử lý, trả lại hồ sơ đã nhận, dọn file mồ côi khi xóa file lỗi.

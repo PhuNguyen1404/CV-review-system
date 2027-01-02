@@ -36,6 +36,13 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
         return true;
     }
 
+    internal static bool TryReadAuthVersion(ClaimsPrincipal? user, out long authVersion)
+    {
+        authVersion = 0;
+        return SingleClaim(user, "auth_version") is { } value
+            && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out authVersion);
+    }
+
     private static string? SingleClaim(ClaimsPrincipal? user, string type) =>
         user?.FindAll(type).Take(2).ToArray() is [var claim] ? claim.Value : null;
 

@@ -37,8 +37,9 @@ File đã ghi lên đĩa mà DB lỗi thì use case xóa file trong `catch` rồ
 ## Outbox
 
 - Worker lấy message theo lease, nên hai instance không gửi trùng cùng một message cùng lúc. Lấy bằng `SKIP LOCKED`.
-- Gửi lỗi: tăng `attempts`, ghi `last_error`, đặt `next_attempt_at` theo backoff có trần và jitter.
-- Hết `MaxAttempts` thì message dừng thử lại. Chi tiết lease, backoff và giá trị `MaxAttempts` được ghi ở nhóm 3 của plan (`plans/scholarship-review/PLAN.md`).
+- Mặc định: polling mỗi 5 giây, batch tối đa 20 message, lease 120 giây, tối đa 8 lần gửi; backoff bắt đầu ở 30 giây, tăng theo cấp số nhân, tối đa 3600 giây và thêm jitter tối đa 10%.
+- Gửi lỗi: tăng `attempts`, ghi `last_error` tối đa 1000 ký tự, đặt `next_attempt_at` theo backoff. Hết số lần thử thì `next_attempt_at` thành `null`; message không được lấy lại tự động.
+- SMTP mặc định là `localhost:1025`, không bật STARTTLS, timeout 15 giây; địa chỉ gửi mặc định là `no-reply@cvreview.local`. Có thể dùng Mailpit ở môi trường phát triển.
 - Gửi lỗi không làm hồ sơ mất kết quả duyệt.
 
 ## Đọc log theo traceId
