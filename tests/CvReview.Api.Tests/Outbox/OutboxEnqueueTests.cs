@@ -67,7 +67,10 @@ public sealed class OutboxEnqueueTests : IAsyncLifetime
             var application = await db.Applications.AsNoTracking().SingleAsync(a => a.Id == id);
             Assert.Equal(ApplicationStatus.InReview, application.Status);
             Assert.Empty(await db.OutboxMessages.AsNoTracking().ToListAsync());
-            Assert.Empty(await db.Reviews.AsNoTracking().Where(r => r.ApplicationId == id).ToListAsync());
+            var existingReview = Assert.Single(
+                await db.Reviews.AsNoTracking().Where(r => r.ApplicationId == id).ToListAsync());
+            Assert.Equal(1, existingReview.StepId);
+            Assert.Equal(ReviewDecision.Approved, existingReview.Decision);
         });
     }
 }
