@@ -65,7 +65,11 @@ public sealed class StartupConfigTests : IDisposable
     [InlineData("Auth:Lockout:FailureWindowMinutes", "1441")]
     [InlineData("Auth:Lockout:LockoutMinutes", "0")]
     [InlineData("Auth:Lockout:LockoutMinutes", "1441")]
-    public void LockoutSettingOutOfRange_StopsStartupAndNamesTheKey(string key, string value)
+    [InlineData("Auth:Sessions:RefreshTokenDays", "0")] // TC-44
+    [InlineData("Auth:Sessions:RefreshTokenDays", "91")]
+    [InlineData("Auth:Sessions:MaxActiveSessionsPerUser", "0")]
+    [InlineData("Auth:Sessions:MaxActiveSessionsPerUser", "101")]
+    public void AuthSettingOutOfRange_StopsStartupAndNamesTheKey(string key, string value)
     {
         using var factory = Factory(b => b
             .UseSetting("ConnectionStrings:Default", UnusedConnectionString)
@@ -75,6 +79,20 @@ public sealed class StartupConfigTests : IDisposable
         var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
 
         Assert.Contains($"{key} must be between", error.ToString());
+    }
+
+    // TC-44
+    [Fact]
+    public void RefreshPermitBelowOne_StopsStartupAndNamesTheKey()
+    {
+        using var factory = Factory(b => b
+            .UseSetting("ConnectionStrings:Default", UnusedConnectionString)
+            .UseSetting("Storage:RootPath", Path.Combine(_tempRoot, "uploads"))
+            .UseSetting("RateLimiting:RefreshPermitPerMinute", "0"));
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains("RateLimiting:RefreshPermitPerMinute", error.ToString());
     }
 
     [Fact]
