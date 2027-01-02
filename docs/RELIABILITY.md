@@ -28,6 +28,12 @@ Danh sách mã đầy đủ và tên hằng số: `src/CvReview.Domain/DomainErr
 Mọi hành động thay đổi trạng thái nhận `rowVersion` đã thấy. Lệch version thì trả 409 `concurrency_conflict`.
 Chi tiết và lý do: [ADR 0002](design-docs/0002-optimistic-concurrency.md).
 
+Một số use case không nhận `rowVersion` mà tự kiểm xung đột (`xmin`) và tự thử lại: đăng nhập, logout, logout-all
+(refresh thì trả 401, xem SECURITY). Hết số lần thử thì cũng trả 409 `concurrency_conflict`.
+Với mọi 409 `concurrency_conflict`, `retryable` là `false`: client không tự gửi lại request y nguyên. Hành động có
+`rowVersion` thì tải lại rồi quyết định; đăng nhập, logout và logout-all thì để người dùng làm lại.
+Chi tiết: [SECURITY](SECURITY.md#xác-thực-jwt).
+
 ## Transaction
 
 Transition, review, audit và outbox của một hành động nằm trong đúng một `SaveChangesAsync`. Không gọi mạng trong transaction.
