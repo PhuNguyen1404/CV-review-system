@@ -1,3 +1,4 @@
+using CvReview.Api.Auth;
 using CvReview.Api.Data;
 using CvReview.Api.Storage;
 using CvReview.Domain;
@@ -24,6 +25,7 @@ public static class InfrastructureSetup
             .UseNpgsql(sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(sp.GetServices<IInterceptor>()));
+        services.AddScoped<IAuthTokenStateValidator, DatabaseAuthTokenStateValidator>();
 
         services.AddOptions<StorageOptions>()
             .Bind(config.GetSection(StorageOptions.SectionName))

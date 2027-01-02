@@ -11,7 +11,7 @@ public sealed record AccessToken(string Token, DateTimeOffset ExpiresAt);
 
 public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider timeProvider)
 {
-    public AccessToken Create(long userId, UserRole role)
+    public AccessToken Create(long userId, UserRole role, long authVersion)
     {
         var jwt = options.Value;
         var now = timeProvider.GetUtcNow();
@@ -30,6 +30,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
             {
                 [JwtRegisteredClaimNames.Sub] = userId.ToString(CultureInfo.InvariantCulture),
                 ["role"] = role.ToString(),
+                ["auth_version"] = authVersion.ToString(CultureInfo.InvariantCulture),
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString(),
             },
         });

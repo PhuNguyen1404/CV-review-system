@@ -8,7 +8,11 @@ Nguồn quy tắc: các mã BE-1 đến BE-10 và C-30, C-31 trong `plans/schola
 - Khóa ký đọc từ biến môi trường `Jwt__SigningKey`. Khóa phải dài ít nhất 32 byte, và được kiểm tra khi khởi động; thiếu hoặc ngắn thì ứng dụng không chạy.
 - Khóa dev nằm trong `appsettings.Development.json`, ghi rõ "DEV ONLY". Không đặt khóa thật hay mật khẩu thật trong `appsettings.json`.
 - Mật khẩu băm bằng `PasswordHasher<User>` của ASP.NET Core Identity.
-- Rate limit theo IP trên `POST /api/auth/login`. Sai email và sai mật khẩu trả cùng một 401 `invalid_credentials`, để không lộ tài khoản nào tồn tại.
+- Rate limit theo IP trên `POST /api/auth/login`. Sai email và sai mật khẩu trả cùng một 401 `invalid_credentials`, để không lộ tài khoản nào tồn tại. Tài khoản bị khóa (`users.is_active = false`) đăng nhập cũng nhận đúng 401 `invalid_credentials` đó.
+- Token mang các claim `sub`, `role` và `auth_version` (giá trị `users.auth_version` lúc đăng nhập). Thiếu hoặc đọc không được một claim nào thì 401 `unauthorized`.
+- Thu hồi token ([ADR 0004](design-docs/0004-jwt-revocation-auth-version.md)): mỗi request có token hợp lệ đọc lại `is_active`, `role` và `auth_version` của người dùng từ database (một truy vấn mỗi request). Tài khoản bị khóa, đã bị xóa, role khác hoặc `auth_version` khác thì 401 `unauthorized`. Database không trả lời được thì request là 500 `internal_error`, không bao giờ được cho qua.
+- Đổi role, mật khẩu hay trạng thái khóa phải đi qua `User.ChangeRole`, `User.ChangePasswordHash`, `User.Deactivate`, `User.Activate`: các hàm này tăng `auth_version`, nên mọi token cũ hết hiệu lực ngay. Đổi thẳng `password_hash` trong database mà không tăng `auth_version` thì token cũ vẫn chạy đến khi hết hạn.
+- Sau khi triển khai thay đổi này, mọi token phát ra trước đó (không có `auth_version`) nhận 401: người dùng phải đăng nhập lại.
 
 ## Quyền truy cập
 

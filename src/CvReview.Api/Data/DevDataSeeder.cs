@@ -36,7 +36,7 @@ public static class DevDataSeeder
         foreach (var (email, fullName, role) in Users)
         {
             var user = new User(email, fullName, "", role, now);
-            user.SetPasswordHash(hasher.HashPassword(user, defaultPassword));
+            user.SetInitialPasswordHash(hasher.HashPassword(user, defaultPassword));
             db.Users.Add(user);
         }
 

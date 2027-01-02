@@ -35,13 +35,14 @@ public class JwtTokenServiceTests
         var clock = ClockAt(TimeSpan.Zero);
         var service = new JwtTokenService(Options.Create(ValidOptions()), clock);
 
-        var access = service.Create(42, UserRole.Lecturer);
+        var access = service.Create(42, UserRole.Lecturer, 0);
 
         Assert.Equal(clock.GetUtcNow().AddMinutes(60), access.ExpiresAt);
         var result = await ValidateAsync(access.Token, ValidOptions());
         Assert.True(result.IsValid, result.Exception?.Message);
         Assert.Equal("42", result.ClaimsIdentity.FindFirst("sub")?.Value);
         Assert.Equal("Lecturer", result.ClaimsIdentity.FindFirst("role")?.Value);
+        Assert.Equal("0", result.ClaimsIdentity.FindFirst("auth_version")?.Value);
         Assert.Equal("42", result.ClaimsIdentity.Name);
         Assert.True(new ClaimsPrincipal(result.ClaimsIdentity).IsInRole("Lecturer"));
         Assert.True(Guid.TryParse(result.ClaimsIdentity.FindFirst("jti")?.Value, out _));
@@ -54,8 +55,8 @@ public class JwtTokenServiceTests
     {
         var service = new JwtTokenService(Options.Create(ValidOptions()), ClockAt(TimeSpan.Zero));
 
-        var first = new JsonWebToken(service.Create(1, UserRole.Student).Token);
-        var second = new JsonWebToken(service.Create(1, UserRole.Student).Token);
+        var first = new JsonWebToken(service.Create(1, UserRole.Student, 0).Token);
+        var second = new JsonWebToken(service.Create(1, UserRole.Student, 0).Token);
 
         Assert.NotEqual(first.Id, second.Id);
     }
@@ -74,7 +75,7 @@ public class JwtTokenServiceTests
             default: other.Audience = "someone-else"; break;
         }
 
-        var access = new JwtTokenService(Options.Create(other), ClockAt(TimeSpan.Zero)).Create(1, UserRole.Student);
+        var access = new JwtTokenService(Options.Create(other), ClockAt(TimeSpan.Zero)).Create(1, UserRole.Student, 0);
 
         Assert.False((await ValidateAsync(access.Token, ValidOptions())).IsValid);
     }
@@ -84,7 +85,7 @@ public class JwtTokenServiceTests
     {
         var service = new JwtTokenService(Options.Create(ValidOptions()), ClockAt(TimeSpan.FromMinutes(-62)));
 
-        var access = service.Create(1, UserRole.Student);
+        var access = service.Create(1, UserRole.Student, 0);
 
         var result = await ValidateAsync(access.Token, ValidOptions());
         Assert.IsType<SecurityTokenExpiredException>(result.Exception);

@@ -25,6 +25,12 @@ public class ApiExceptionHandlerTests
 {
     private const string PipelineSigningKey = "test-signing-key-0123456789abcdef";
 
+    private sealed class TestAuthTokenStateValidator : IAuthTokenStateValidator
+    {
+        public Task<bool> IsCurrentAsync(long userId, UserRole role, long authVersion, CancellationToken ct) =>
+            Task.FromResult(true);
+    }
+
     private static readonly Dictionary<string, int> ExpectedDomainStatuses = new()
     {
         [DomainErrors.InvalidTransition] = 409,
@@ -233,7 +239,8 @@ public class ApiExceptionHandlerTests
     {
         await using var app = await StartPipelineAsync();
 
-        var response = await GetLockedAsync(app, Token(("sub", "7"), ("role", "Student")));
+        var response = await GetLockedAsync(
+            app, Token(("sub", "7"), ("role", "Student"), ("auth_version", "0")));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -247,7 +254,7 @@ public class ApiExceptionHandlerTests
     {
         await using var app = await StartPipelineAsync();
 
-        var response = await GetLockedAsync(app, Token(("sub", sub), ("role", role)));
+        var response = await GetLockedAsync(app, Token(("sub", sub), ("role", role), ("auth_version", "0")));
 
         await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
     }
@@ -257,7 +264,17 @@ public class ApiExceptionHandlerTests
     {
         await using var app = await StartPipelineAsync();
 
-        var response = await GetLockedAsync(app, Token(("sub", "7")));
+        var response = await GetLockedAsync(app, Token(("sub", "7"), ("auth_version", "0")));
+
+        await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
+    }
+
+    [Fact]
+    public async Task Pipeline_TokenWithoutAuthVersion_Is401()
+    {
+        await using var app = await StartPipelineAsync();
+
+        var response = await GetLockedAsync(app, Token(("sub", "7"), ("role", "Student")));
 
         await AssertHttpProblemAsync(response, HttpStatusCode.Unauthorized, "unauthorized", retryable: false);
     }
@@ -313,6 +330,7 @@ public class ApiExceptionHandlerTests
         });
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddJwtAuth(builder.Configuration);
+        builder.Services.AddSingleton<IAuthTokenStateValidator, TestAuthTokenStateValidator>();
         builder.Services.AddApiProblems();
         builder.Services.AddControllers();
 
