@@ -17,3 +17,12 @@ public sealed class LockoutOptions
         TimeSpan.FromMinutes(FailureWindowMinutes),
         TimeSpan.FromMinutes(LockoutMinutes));
 }
+
+public sealed class SessionOptions
+{
+    public const string SectionName = "Auth:Sessions";
+
+    public int RefreshTokenDays { get; set; } = 14;
+
+    public int MaxActiveSessionsPerUser { get; set; } = 10;
+}
